@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <!--
+    The paste/drop zone. This page runs INSIDE a <webview>, which is a real
+    browser engine. The spike proved only a webview receives image data on paste,
+    and only a webview canvas can decode/convert images. Logic is in paste.js.
+  -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #1d1d1d; color: #9a9a9a;
+                 font: 12px "Segoe UI", -apple-system, sans-serif; overflow: hidden; user-select: none; }
+    #zone { box-sizing: border-box; height: 100%; margin: 0; border: 2px dashed #3d3d3d; border-radius: 6px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; outline: none; cursor: pointer; padding: 10px; caret-color: transparent; }
+    #zone:focus { border-color: #2d8ceb; }
+    #zone.drag { border-color: #2d8ceb; background: #1f2a38; }
+    #zone.busy { opacity: 0.6; }
+    .big { font-size: 14px; color: #d0d0d0; margin-top: 8px; }
+    .small { font-size: 11px; color: #7a7a7a; margin-top: 4px; }
+    #preview { max-width: 100%; max-height: calc(100% - 28px); object-fit: contain; border-radius: 3px;
+               background: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px; }
+    #caption { font-size: 11px; color: #9a9a9a; margin-top: 6px; white-space: nowrap; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- contenteditable makes Ctrl+V fire a paste event here; paste.js blocks the actual insert. -->
+  <div id="zone" tabindex="0" contenteditable="true">
+    <div id="empty">
+      <svg width="40" height="40" viewBox="0 0 23 23" contenteditable="false">
+        <rect x="5" y="3" width="13" height="17" rx="2" fill="none" stroke="#5a5a5a" stroke-width="1.4"/>
+        <rect x="8" y="1.5" width="7" height="3.5" rx="1" fill="#5a5a5a"/>
+        <path d="M8 15l3-4 2 2.5 1.5-1.5 2 3z" fill="#5a5a5a"/>
+      </svg>
+      <div class="big">Paste or drop an image</div>
+      <div class="small" id="hint">Click here, then Ctrl+V</div>
+    </div>
+    <img id="preview" class="hidden" alt="" />
+    <div id="caption" class="hidden"></div>
+  </div>
+  <script src="paste.js"></script>
+</body>
+</html>

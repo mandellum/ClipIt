@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    /* Colors picked to sit next to Premiere's dark panels. */
+    body { background: #232323; color: #c8c8c8; margin: 0; padding: 10px;
+           font: 12px "Segoe UI", -apple-system, sans-serif; }
+    .wrap { display: flex; flex-direction: column; height: 100%; }
+
+    header { display: flex; align-items: center; margin-bottom: 8px; }
+    header .title { font-size: 13px; font-weight: bold; color: #e6e6e6; margin-left: 6px; }
+    header .project { margin-left: auto; font-size: 11px; color: #7a7a7a; max-width: 60%;
+                      overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+    webview { width: 100%; height: 240px; border: none; border-radius: 6px; }
+
+    label.field { display: block; font-size: 11px; color: #8a8a8a; margin: 10px 0 4px; }
+    .nameRow { display: flex; align-items: center; }
+    #name { flex: 1; background: #1d1d1d; color: #e6e6e6; border: 1px solid #3d3d3d; border-radius: 3px;
+            padding: 5px 6px; font-size: 12px; }
+    #name:focus { border-color: #2d8ceb; }
+    #ext { color: #7a7a7a; margin-left: 6px; min-width: 28px; }
+
+    .actions { display: flex; align-items: center; margin-top: 10px; }
+    button { border-radius: 14px; padding: 5px 14px; font-size: 12px; border: 1px solid #4a4a4a;
+             background: #2f2f2f; color: #d8d8d8; margin-right: 6px; }
+    button.primary { background: #2d8ceb; border-color: #2d8ceb; color: #fff; font-weight: bold; }
+    button:disabled { opacity: 0.4; }
+    .auto { margin-left: auto; display: flex; align-items: center; font-size: 11px; color: #9a9a9a; }
+
+    #toast { margin-top: 10px; padding: 7px 9px; border-radius: 4px; font-size: 12px; display: none; }
+    #toast.ok { display: block; background: #1e3324; color: #8fe0a2; border: 1px solid #2f5a3a; }
+    #toast.err { display: block; background: #3a1f1f; color: #ff9a9a; border: 1px solid #6a3030; }
+    #toast.info { display: block; background: #262b33; color: #a9c6ea; border: 1px solid #36465c; }
+
+    footer { margin-top: 10px; font-size: 10px; color: #666; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="icons/panel.svg" width="18" height="18" alt="" />
+      <span class="title">ClipIt</span>
+      <span class="project" id="project">No project</span>
+    </header>
+
+    <!-- The paste/drop zone and preview live inside this webview (paste.html). -->
+    <webview id="zone" src="plugin:/paste.html"></webview>
+
+    <label class="field" for="name">Name</label>
+    <div class="nameRow">
+      <input id="name" type="text" placeholder="Paste an image first" disabled />
+      <span id="ext"></span>
+    </div>
+
+    <div class="actions">
+      <button id="import" class="primary" disabled>Import</button>
+      <button id="clear" disabled>Clear</button>
+      <label class="auto"><input type="checkbox" id="auto" /> Auto-import</label>
+    </div>
+
+    <div id="toast"></div>
+    <footer>Images are saved to a "ClipIt" folder next to your project file.</footer>
+  </div>
+  <script src="index.js"></script>
+</body>
+</html>
