@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <!--
+    This page runs INSIDE the <webview>. A webview is a real browser engine
+    (WebView2 on Windows, WKWebView on macOS), so it may see clipboard data and
+    decode image formats that the UXP panel itself cannot.
+    It talks to the panel with window.uxpHost.postMessage(...).
+  -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #1b1b1b; color: #bbb; font: 12px sans-serif; }
+    #zone { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+            outline: none; cursor: text; }
+    #zone:focus { background: #262140; color: #fff; }
+    button { position: absolute; top: 4px; right: 4px; font-size: 10px; }
+  </style>
+</head>
+<body>
+  <div id="zone" tabindex="0" contenteditable="true">Click here, then Ctrl/Cmd+V</div>
+  <button id="btnRead">read() in webview</button>
+
+  <script>
+    // Send a message to the UXP panel. Messages are turned into JSON, so only
+    // plain data (strings, numbers, arrays, objects) survives the trip.
+    function send(msg) {
+      try { window.uxpHost.postMessage(msg); }
+      catch (e) { console.log("[ClipIt webview] postMessage failed", e); }
+    }
+
+    // Read a File/Blob as a "data:" URL string (base64), so we can send bytes as text.
+    function toDataUrl(blob) {
+      return new Promise(function (resolve, reject) {
+        const r = new FileReader();
+        r.onload = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error); };
+        r.readAsDataURL(blob);
+      });
+    }
+
+    // Tell the panel what the bridge object looks like (does getClipboardFilePaths exist?).
+    function reportHost() {
+      const keys = [];
+      try { for (const k in window.uxpHost) keys.push(k + ":" + typeof window.uxpHost[k]); } catch (e) {}
+      send({ kind: "hello", uxpHostKeys: keys, userAgent: navigator.userAgent });
+    }
+
+    // TEST 2: the paste event. clipboardData is the standard browser clipboard object.
+    document.addEventListener("paste", async function (e) {
+      e.preventDefault(); // keep the zone clean
+      const cd = e.clipboardData;
+      const out = { kind: "paste", types: [], items: [], files: [], html: "", text: "", uriList: "" };
+      try {
+        out.types = Array.from(cd.types || []);
+        out.items = Array.from(cd.items || []).map(function (it) { return it.kind + " | " + it.type; });
+        out.html = cd.getData("text/html") || "";
+        out.text = cd.getData("text/plain") || "";
+        out.uriList = cd.getData("text/uri-list") || "";
+        // Image files on the clipboard (a copied image usually shows up here as image/png).
+        for (const f of Array.from(cd.files || [])) {
+          const entry = { name: f.name, type: f.type, size: f.size, dataUrl: null };
+          if (f.type.indexOf("image/") === 0 && f.size < 40 * 1024 * 1024) {
+            entry.dataUrl = await toDataUrl(f);
+          }
+          out.files.push(entry);
+        }
+      } catch (err) {
+        out.error = String(err);
+      }
+      send(out);
+
+      // Also try the undocumented uxpHost.getClipboardFilePaths (for copied FILES in Explorer/Finder).
+      if (window.uxpHost && typeof window.uxpHost.getClipboardFilePaths === "function") {
+        try {
+          const paths = await window.uxpHost.getClipboardFilePaths();
+          send({ kind: "filePaths", ok: true, paths: paths });
+        } catch (err) {
+          send({ kind: "filePaths", ok: false, error: String(err) });
+        }
+      } else {
+        send({ kind: "filePaths", ok: false, error: "window.uxpHost.getClipboardFilePaths is not a function" });
+      }
+    });
+
+    // Extra: async clipboard API inside the webview (may be blocked by permissions).
+    document.getElementById("btnRead").addEventListener("click", async function () {
+      try {
+        const items = await navigator.clipboard.read();
+        const list = [];
+        for (const it of items) {
+          const entry = { types: Array.from(it.types), image: null };
+          const imgType = entry.types.find(function (t) { return t.indexOf("image/") === 0; });
+          if (imgType) {
+            const blob = await it.getType(imgType);
+            entry.image = { type: blob.type, size: blob.size, dataUrl: await toDataUrl(blob) };
+          }
+          list.push(entry);
+        }
+        send({ kind: "wvRead", ok: true, items: list });
+      } catch (err) {
+        send({ kind: "wvRead", ok: false, error: String(err) });
+      }
+    });
+
+    // TEST 4: the panel sends us image bytes; we decode with the browser engine
+    // and re-encode to PNG with a <canvas>.
+    window.addEventListener("message", function (e) {
+      const msg = e.data;
+      if (!msg || msg.kind !== "convert") return;
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          c.getContext("2d").drawImage(img, 0, 0);
+          send({ kind: "converted", ok: true, width: c.width, height: c.height,
+                 dataUrl: c.toDataURL("image/png") });
+        } catch (err) {
+          send({ kind: "converted", ok: false, error: "canvas: " + err });
+        }
+      };
+      img.onerror = function () {
+        send({ kind: "converted", ok: false, error: "webview could not decode " + msg.mime });
+      };
+      img.src = msg.dataUrl;
+    });
+
+    reportHost();
+  </script>
+</body>
+</html>
